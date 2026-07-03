@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+import json
+import os
 import sys
 import urllib.error
 import urllib.request
@@ -31,14 +33,51 @@ def check_domain(domain: str, timeout: float = 8.0) -> str:
         return "unknown"
 
 
+def append_free(domain: str, path: str) -> None:
+    """Append a free domain to the JSON file, creating/rewriting as a dict."""
+    data: dict[str, int] = {}
+    if os.path.exists(path):
+        try:
+            with open(path, "r") as f:
+                data = json.load(f)
+        except (json.JSONDecodeError, OSError):
+            data = {}
+    if domain in data:
+        return
+    data[domain] = 1
+    tmp = f"{path}.tmp"
+    with open(tmp, "w") as f:
+        json.dump(data, f, indent=2)
+    os.replace(tmp, path)
+
+
 def main() -> int:
-    domains = sys.argv[1:]
-    if not domains and not sys.stdin.isatty():
+    input_file = None
+    domains = []
+    for arg in sys.argv[1:]:
+        if arg.endswith(".json") and os.path.isfile(arg):
+            input_file = arg
+        else:
+            domains.append(arg)
+    if input_file:
+        with open(input_file) as f:
+            domains = list(json.load(f).keys())
+    elif not domains and not sys.stdin.isatty():
         domains = [ln.strip() for ln in sys.stdin if ln.strip()]
+
+    if input_file:
+        base = os.path.basename(input_file)
+        free_path = os.path.join(os.path.dirname(input_file), f"free_{base}")
+    else:
+        free_path = "free_domains.json"
+
     for d in domains:
         if "." not in d:
             d = f"{d}.com"
-        print(f"{d:<32}{check_domain(d)}")
+        status = check_domain(d)
+        print(f"{d:<32}{status}")
+        if status == "free":
+            append_free(d, free_path)
     return 0
 
 
