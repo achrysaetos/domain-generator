@@ -2,6 +2,8 @@
 
 A minimal RDAP-based domain availability checker. Standard library only, no dependencies.
 
+*Tip: Easiest way is to just ask an AI to `Rank the 100 best domain/company names.` then feed it into the checker.*
+
 ## Usage
 
 ```bash
