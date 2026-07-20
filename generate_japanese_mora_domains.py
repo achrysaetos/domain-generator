@@ -117,7 +117,7 @@ def write_dictionaries(output_dir: Path = Path("data")) -> dict[str, Path]:
         temporary_path = path.with_suffix(path.suffix + ".tmp")
         payload = json.dumps(dictionary, indent=2, ensure_ascii=True) + "\n"
         try:
-            temporary_path.write_text(payload, encoding="utf-8")
+            temporary_path.write_bytes(payload.encode("utf-8"))
             os.replace(temporary_path, path)
         finally:
             temporary_path.unlink(missing_ok=True)

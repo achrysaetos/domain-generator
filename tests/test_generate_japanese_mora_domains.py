@@ -5,6 +5,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -12,7 +13,62 @@ sys.path.insert(0, str(ROOT))
 import generate_japanese_mora_domains as generator
 
 
+EXPECTED_TRADITIONAL_MORAE = tuple(
+    """
+    a i u e o
+    ka ki ku ke ko
+    sa shi su se so
+    ta chi tsu te to
+    na ni nu ne no
+    ha hi fu he ho
+    ma mi mu me mo
+    ya yu yo
+    ra ri ru re ro
+    wa
+    ga gi gu ge go
+    za ji zu ze zo
+    da de do
+    ba bi bu be bo
+    pa pi pu pe po
+    kya kyu kyo
+    sha shu sho
+    cha chu cho
+    nya nyu nyo
+    hya hyu hyo
+    mya myu myo
+    rya ryu ryo
+    gya gyu gyo
+    ja ju jo
+    bya byu byo
+    pya pyu pyo
+    n
+    """.split()
+)
+
+EXPECTED_EXTENDED_ADDITIONS = tuple(
+    """
+    she je che
+    tsa tse tso
+    ti di
+    fa fi fe fo
+    dyu
+    ye
+    wi we wo
+    kwa kwi kwe kwo
+    gwa
+    tsi
+    tu du
+    va vi vu ve vo
+    tyu fyu vyu
+    """.split()
+)
+
+
 class InventoryTests(unittest.TestCase):
+    def test_inventories_match_approved_spellings(self) -> None:
+        self.assertEqual(generator.TRADITIONAL_MORAE, EXPECTED_TRADITIONAL_MORAE)
+        self.assertEqual(generator.EXTENDED_ADDITIONS, EXPECTED_EXTENDED_ADDITIONS)
+
     def test_inventory_sizes_and_relationships(self) -> None:
         self.assertEqual(len(generator.TRADITIONAL_MORAE), 101)
         self.assertEqual(len(set(generator.TRADITIONAL_MORAE)), 101)
@@ -71,6 +127,33 @@ class LabelGenerationTests(unittest.TestCase):
 
 
 class SerializationTests(unittest.TestCase):
+    def test_writer_preserves_canonical_lf_bytes_when_text_writes_translate(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            output_directory = Path(temporary_directory)
+            original_write_text = Path.write_text
+
+            def write_text_with_crlf(
+                path: Path,
+                data: str,
+                *args: object,
+                **kwargs: object,
+            ) -> int:
+                return original_write_text(
+                    path,
+                    data.replace("\n", "\r\n"),
+                    *args,
+                    **kwargs,
+                )
+
+            with patch.object(Path, "write_text", write_text_with_crlf):
+                paths = generator.write_dictionaries(output_directory)
+
+            expected = generator.build_dictionaries()
+            for tier, path in paths.items():
+                with self.subTest(tier=tier):
+                    payload = json.dumps(expected[tier], indent=2, ensure_ascii=True) + "\n"
+                    self.assertEqual(path.read_bytes(), payload.encode("utf-8"))
+
     def test_writer_emits_sorted_deterministic_json(self) -> None:
         with tempfile.TemporaryDirectory() as temporary_directory:
             output_directory = Path(temporary_directory)
@@ -95,10 +178,8 @@ class SerializationTests(unittest.TestCase):
             path = ROOT / "data" / filename
             with self.subTest(tier=tier):
                 self.assertTrue(path.is_file())
-                self.assertEqual(
-                    json.loads(path.read_text(encoding="utf-8")),
-                    expected[tier],
-                )
+                payload = json.dumps(expected[tier], indent=2, ensure_ascii=True) + "\n"
+                self.assertEqual(path.read_bytes(), payload.encode("utf-8"))
 
 
 if __name__ == "__main__":
