@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -66,6 +68,37 @@ class LabelGenerationTests(unittest.TestCase):
                 self.assertNotIn(".com", key)
                 self.assertIs(type(value), int)
                 self.assertEqual(value, 1)
+
+
+class SerializationTests(unittest.TestCase):
+    def test_writer_emits_sorted_deterministic_json(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            output_directory = Path(temporary_directory)
+            paths = generator.write_dictionaries(output_directory)
+            first_bytes = {tier: path.read_bytes() for tier, path in paths.items()}
+
+            second_paths = generator.write_dictionaries(output_directory)
+
+            self.assertEqual(set(paths), {"traditional", "extended", "all"})
+            for tier, path in second_paths.items():
+                contents = path.read_text(encoding="utf-8")
+                parsed = json.loads(contents)
+                self.assertEqual(first_bytes[tier], path.read_bytes())
+                self.assertTrue(contents.endswith("\n"))
+                self.assertFalse(contents.endswith("\n\n"))
+                self.assertEqual(list(parsed), sorted(parsed))
+                self.assertEqual(parsed, generator.build_dictionaries()[tier])
+
+    def test_checked_in_artifacts_match_generator(self) -> None:
+        expected = generator.build_dictionaries()
+        for tier, filename in generator.OUTPUT_FILES.items():
+            path = ROOT / "data" / filename
+            with self.subTest(tier=tier):
+                self.assertTrue(path.is_file())
+                self.assertEqual(
+                    json.loads(path.read_text(encoding="utf-8")),
+                    expected[tier],
+                )
 
 
 if __name__ == "__main__":

@@ -3,8 +3,11 @@
 
 from __future__ import annotations
 
+import json
+import os
 import re
 from collections.abc import Sequence
+from pathlib import Path
 
 TRADITIONAL_MORAE = tuple(
     """
@@ -59,6 +62,11 @@ EXTENDED_ADDITIONS = tuple(
 EXTENDED_MORAE = TRADITIONAL_MORAE + EXTENDED_ADDITIONS
 SOKUON_INITIALS = frozenset("bcdfghjkpstvz")
 ASCII_LABEL = re.compile(r"[a-z]+\Z")
+OUTPUT_FILES = {
+    "traditional": "japanese_mora_traditional_1-2.json",
+    "extended": "japanese_mora_extended_1-2.json",
+    "all": "japanese_mora_all_1-2.json",
+}
 
 
 def validate_inventory(name: str, morae: Sequence[str]) -> None:
@@ -98,3 +106,33 @@ def build_dictionaries() -> dict[str, dict[str, int]]:
         "extended": as_dictionary(build_base_labels(EXTENDED_MORAE)),
         "all": as_dictionary(build_all_labels(EXTENDED_MORAE)),
     }
+
+
+def write_dictionaries(output_dir: Path = Path("data")) -> dict[str, Path]:
+    """Write all dictionaries atomically and return their paths by tier."""
+    output_dir.mkdir(parents=True, exist_ok=True)
+    paths: dict[str, Path] = {}
+    for tier, dictionary in build_dictionaries().items():
+        path = output_dir / OUTPUT_FILES[tier]
+        temporary_path = path.with_suffix(path.suffix + ".tmp")
+        payload = json.dumps(dictionary, indent=2, ensure_ascii=True) + "\n"
+        try:
+            temporary_path.write_text(payload, encoding="utf-8")
+            os.replace(temporary_path, path)
+        finally:
+            temporary_path.unlink(missing_ok=True)
+        paths[tier] = path
+    return paths
+
+
+def main() -> int:
+    """Generate the repository data files and print their key counts."""
+    dictionaries = build_dictionaries()
+    paths = write_dictionaries()
+    for tier in ("traditional", "extended", "all"):
+        print(f"{paths[tier]}: {len(dictionaries[tier])} labels")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
