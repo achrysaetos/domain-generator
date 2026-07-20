@@ -8,6 +8,7 @@ A minimal RDAP-based domain availability checker. Standard library only, no depe
 
 ```bash
 # arguments
+python3 generate_domains.py data/words.json
 python3 generate_domains.py google.com lavaglen.com
 
 # stdin (one per line)
