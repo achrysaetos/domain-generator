@@ -29,7 +29,7 @@ def check_domain(domain: str, timeout: float = 8.0) -> str:
             return "taken" if resp.status < 300 else "unknown"
     except urllib.error.HTTPError as e:
         return "free" if e.code == 404 else "unknown"
-    except (urllib.error.URLError, TimeoutError, ValueError):
+    except (OSError, ValueError):
         return "unknown"
 
 
